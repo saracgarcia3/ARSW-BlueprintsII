@@ -1,31 +1,46 @@
-# ​ 📚 LAB05- BluePrints Parte I
+# ​ 📚 LAB05- BluePrints Parte II
 
 **📋​ Funcionalidades**
 
-- Buscar autores: Ingresando el nombre del autor (por ejemplo, "sara"), el sistema muestra los planos disponibles para ese autor.
-- Visualización de planos: Los planos se presentan en una tabla, mostrando el nombre del plano y el número de puntos que lo componen.
-- Dibujo en el canvas: Al hacer clic en Open se dibujan los planos en un canvas, permitiendo visualizar las formas que componen cada plano.
-- Cálculo total de puntos: Se muestra un total de puntos al sumar los puntos de cada plano.
+- Buscar por autor: lista planos y muestra Total de puntos.
+- Open: abre un blueprint, lo dibuja y permite agregar puntos con clic/touch.
+- Guardar / Actualizar: persiste los puntos actuales (PUT).
+- Crear nuevo plano: limpia el canvas, pide nombre y el primer Guardar hace POST.
+- Eliminar: borra el plano actual (DELETE) y refresca la lista.
+- Repintado en vivo del canvas con cada clic.
+- Cómputo de puntos con map/reduce, sin for/while.
 
-**👩🏿‍💻​ Tecnologías** 
+**🖥️ Front-End (HTML5 + JS)**
+- El usuario escribe un **autor** y pulsa **Get blueprints**.
+- La app llama al backend y **pinta la tabla** con los planos del autor y el **Total de puntos** (calculado con `map` + `reduce`).
+- Al presionar **Open**:
+  - Se **dibuja** el plano en el `<canvas>` conectando los puntos existentes.
+  - Cada **clic/touch** en el canvas **agrega un punto** al plano abierto y se **repinta** en vivo.
+- **Guardar / Actualizar**:
+  - Persiste los cambios del plano actual (PUT) y luego hace un GET para **refrescar** la tabla y el total.
+- **Crear nuevo plano**:
+  - Limpia el canvas, pide un **nombre** y marca el plano como nuevo; el primer **Guardar** hace un **POST** y luego refresca la lista.
+- **Eliminar**:
+  - Llama **DELETE** para borrar el plano, **limpia** el canvas y **refresca** la lista y el total.
+- **Estados de botones**:
+  - Se habilitan/deshabilitan según haya autor/plano abierto o si el plano es nuevo.
 
-- Back-End: Spring Boot para crear la aplicación.
-- Maven para gestión de dependencias y construcción del proyecto.
-- Front-End: HTML5 y CSS3 con Bootstrap para la interfaz de usuario.
-- JavaScript (con jQuery) para la lógica y manipulación del DOM.
+**⚙️ Back-End (Spring Boot)**
+- Spring Boot **sirve el contenido estático** desde `src/main/resources/static` (el frontend).
+- Expone un API REST para gestionar blueprints:
+  - `GET    /blueprints/{author}`: lista los planos del autor.
+  - `GET    /blueprints/{author}/{name}`: obtiene un plano específico.
+  - `POST   /blueprints`: crea un plano `{author, name, points}`.
+  - `PUT    /blueprints/{author}/{name}` : actualiza `points` del plano.
+  - `DELETE /blueprints/{author}/{name}`: elimina el plano.
 
-**📋​ ¿Como funciona?**
+**🔄 Flujo de guardado/actualización**
 
-**Front-End:**
+1. Usuario hace clic en **Guardar / Actualizar**.
+2. Front decide: `POST` si es plano nuevo, o `PUT` si ya existe.
+3. Al resolver, encadena `GET /blueprints/{author}` para **refrescar** tabla y total.
+4. Actualiza estados de botones y deja el canvas sincronizado.
 
-- El usuario ingresa un autor en el campo de texto y presiona Get blueprints.
-- El sistema busca los planos correspondientes al autor, los muestra en una tabla y actualiza el total de puntos.
-- Al hacer clic en Open en cualquiera de los planos, el plano se dibuja en el canvas usando los puntos que están definidos en los datos.
-
-**Back-End:**
-
-- La aplicación Spring Boot sirve el contenido estático desde la carpeta src/main/resources/static, donde se encuentran los archivos index.html, app.js y apimock.js.
-- 
 
 **▶️​ Ejecución y pruebas**
 
@@ -36,29 +51,16 @@ mvn spring-boot:run
 ```
 2. Para probar que funciona usamos las siguientes URL:
 
-- http://localhost:8080/: Los usuarios pueden ingresar el nombre de un autor y hacer clic en el botón "Get blueprints" para cargar y visualizar los planos del autor seleccionado. Los planos se muestran en una tabla, y al hacer clic en "Open", se dibujan en un canvas.
+- http://localhost:8080/: La interfaz muestra una tabla con el **nombre** de cada plano y su **# de puntos**, junto al **Total de puntos** del autor. Al pulsar **Open**, el plano se dibuja en el **canvas**; puedes hacer clic/tap para **agregar puntos** y luego **Guardar / Actualizar** para persistirlos. **Crear nuevo plano** limpia el lienzo, pide un nombre y el primer guardado hace **POST**. Con **Eliminar**, se borra el plano actual (**DELETE**) y la lista se **refresca**.
 
 <p align="center">
-<img width="1146" height="571" alt="image" src="https://github.com/user-attachments/assets/659db25d-0048-47d5-b5c5-f7cd18ec0cdd" />
-</p>
-<p align="center">
-<img width="1148" height="566" alt="image" src="https://github.com/user-attachments/assets/95a49d2e-77ac-4969-9a46-e8200df28661" />
-</p>
-<p align="center">
-<img width="1127" height="560" alt="image" src="https://github.com/user-attachments/assets/322f1583-eba0-4cdc-82fc-f62dbe8e3182" />
+<img width="1281" height="612" alt="image" src="https://github.com/user-attachments/assets/744536a8-ed88-4c30-847c-b067900b4362" />
 </p>
 
-- http://localhost:8080/js/apimock.js: Contiene los datos simulados de los planos. Aquí se define el conjunto de datos de prueba para diferentes autores (como "sara" y "jhon"), y se proveen métodos para obtener los planos de un autor en específico.
+- Video de demostración: https://www.loom.com/share/f6c424fbc66945de80a9ddc8c84db8c2
 
-<p align="center">
-<img width="669" height="656" alt="image" src="https://github.com/user-attachments/assets/15cf6840-2570-4aef-a6b4-55dad7e53371" />
-</p>
 
-- http://localhost:8080/js/app.js: Maneja la lógica de la aplicación. Contiene el código que gestiona la interacción con el usuario, como la actualización de la tabla de planos, el cálculo del total de puntos y el dibujo de los planos en el canvas al hacer clic en el botón "Open".
 
-<p align="center">
-<img width="617" height="644" alt="image" src="https://github.com/user-attachments/assets/f4a608c6-6383-4452-8f50-c5162ac3bf27" />
-</p>
   
 
 
