@@ -6,6 +6,7 @@ import java.util.logging.Logger;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -88,7 +89,13 @@ public class BlueprintAPIController {
             return new ResponseEntity<>("Error creando blueprint", HttpStatus.INTERNAL_SERVER_ERROR);
         }
     }
-
+    @DeleteMapping("/{author}/{bpname}")
+    public ResponseEntity<Void> deleteBlueprint(
+            @PathVariable String author,
+            @PathVariable("bpname") String name) {
+        services.deleteBlueprint(author, name);
+        return ResponseEntity.noContent().build();
+    }
     @PutMapping("/{author}/{bpname}")
     public ResponseEntity<?> updatePoints(@PathVariable String author,
                                           @PathVariable String bpname,

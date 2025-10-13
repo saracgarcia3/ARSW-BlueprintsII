@@ -19,6 +19,5 @@ public interface BlueprintsPersistence {
     void updatePoints(String author, String bprintname, List<Point> newPoints)
             throws BlueprintPersistenceException;
 
-    boolean deleteBlueprint(String author, String bprintname);
-}
+    void deleteBlueprint(String author, String name);}
 

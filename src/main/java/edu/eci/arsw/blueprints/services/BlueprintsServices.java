@@ -50,8 +50,8 @@ public class BlueprintsServices {
         persistence.updatePoints(author, name, newPoints);
     }
 
-
-    public boolean deleteBlueprint(String author, String name) {
-        return persistence.deleteBlueprint(author, name);
+     public void deleteBlueprint(String author, String name) {
+        persistence.deleteBlueprint(author, name);
     }
+
 }

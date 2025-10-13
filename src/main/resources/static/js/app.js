@@ -1,113 +1,186 @@
+
 var app = (function () {
-  console.log("[app] cargado");
-  let author = null;
-  let rows = [];
-  let points = []; 
+  let author = null;   
+  let current = null;  
+  let isNew = false;   
+  let cvs, ctx;
 
-  function toNamePoints(list) {
-    return list.map(bp => ({ name: bp.name, points: (bp.points || []).length }));
-  }
+  const $ = window.jQuery;
 
-  function setAuthor(a) {
-    author = a;
-    $("#author-name").text(author || "—");
-  }
+  const getEl = (sel) => document.querySelector(sel);
+  const clearCanvas = () => ctx.clearRect(0, 0, cvs.width, cvs.height);
 
-  function renderTable() {
-    const $tbody = $("#bp-table tbody");
-    $tbody.empty();
-
-    if (!rows.length) {
-      $tbody.append(
-        $("<tr>").append(
-          $('<td colspan="3" class="text-muted">').text("Sin datos para este autor.")
-        )
-      );
-      $("#total-points").text(0);
-      return;
-    }
-
-    let total = 0;
-    rows.forEach(r => {
-      const $tr = $("<tr>");
-      $tr.append($("<td>").text(r.name));
-      $tr.append($("<td>").text(r.points));
-
-      const $btn = $("<button>")
-        .addClass("btn btn-sm btn-success")
-        .text("Open")
-        .on("click", () => drawBlueprint(r.name));
-
-      $tr.append($("<td>").append($btn));
-      $tbody.append($tr);
-
-      total += r.points;
-    });
-    $("#total-points").text(total);
-  }
-
-  function drawBlueprint(bpName) {
-    const bp = apimock.getBlueprintsByNameAndAuthor(author, bpName);
-    $("#current-bp").text(bpName);
-
-    const canvas = document.getElementById("bp-canvas");
-    const ctx = canvas.getContext("2d");
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-    const pts = bp.points || [];
-    if (!pts.length) return;
-
+  const drawBlueprint = (bp) => {
+    clearCanvas();
+    if (!bp || !bp.points || bp.points.length === 0) return;
     ctx.beginPath();
-    ctx.moveTo(pts[0].x, pts[0].y);
-    for (let i = 1; i < pts.length; i++) {
-      ctx.lineTo(pts[i].x, pts[i].y);
-    }
+    ctx.moveTo(bp.points[0].x, bp.points[0].y);
+    bp.points.slice(1).forEach((p) => ctx.lineTo(p.x, p.y));
     ctx.stroke();
-  }
-
-  function updateBlueprints() {
-    const a = $("#author-input").val().trim();
-    console.log("[app] updateBlueprints autor:", a);
-    setAuthor(a);
-    apimock.getBlueprintsByAuthor(a, function (list) {
-      console.log("[app] planos recibidos:", list);
-      rows = toNamePoints(list);
-      renderTable();
-    });
-  }
-
-  function saveNewBlueprint(name) {
-    const newBlueprint = {
-      name: name,
-      points: points
-    };
-
-    apimock.saveBlueprint(author, newBlueprint); 
-
-    rows.push({ name, points: points.length });
-    renderTable();
-  }
-
-  const canvas = document.getElementById("bp-canvas");
-  const ctx = canvas.getContext("2d");
-  canvas.addEventListener('pointerdown', (e) => {
-    const x = e.offsetX;
-    const y = e.offsetY;
-    points.push({ x, y });
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    ctx.beginPath();
-    points.forEach(point => {
-      ctx.arc(point.x, point.y, 5, 0, Math.PI * 2);
+    bp.points.forEach((p) => {
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 3, 0, Math.PI * 2);
       ctx.fill();
     });
-  });
+  };
 
-  document.getElementById('save-btn').addEventListener('click', () => {
-    const name = prompt('Introduce el nombre del plano');
-    if (name) {
-      saveNewBlueprint(name);
-    }
-  });
+  const sumPoints = (bps) =>
+    (bps || [])
+      .map((b) => (b.points ? b.points.length : 0))
+      .reduce((a, b) => a + b, 0);
 
-  return { updateBlueprints };
+  const setButtonsEnabled = ({ save, create, del }) => {
+    $("#btn-save").prop("disabled", !save);
+    $("#btn-new").prop("disabled", !create);
+    $("#btn-del").prop("disabled", !del);
+  };
+
+  const toCanvasXY = (evt) => {
+    const rect = cvs.getBoundingClientRect();
+    const clientX = evt.clientX ?? (evt.touches && evt.touches[0]?.clientX);
+    const clientY = evt.clientY ?? (evt.touches && evt.touches[0]?.clientY);
+    return { x: Math.round(clientX - rect.left), y: Math.round(clientY - rect.top) };
+  };
+
+  const onPointerDown = (evt) => {
+    if (!current) return;
+    const pt = toCanvasXY(evt);
+    current.points = [...(current.points || []), pt]; 
+    drawBlueprint(current);
+  };
+
+  const wireCanvas = () => {
+    cvs.addEventListener("pointerdown", onPointerDown);
+  };
+
+  const renderTable = (bps) => {
+    const rows = (bps || [])
+      .map(
+        (bp) => `<tr>
+          <td>${bp.name}</td>
+          <td>${bp.points ? bp.points.length : 0}</td>
+          <td><button class="btn btn-sm btn-success btn-open" data-name="${bp.name}">Open</button></td>
+        </tr>`
+      )
+      .join("");
+    $("#tbl-body").html(rows);
+    $("#total-points").text(sumPoints(bps));
+
+    $(".btn-open").off("click").on("click", function () {
+      const name = $(this).data("name");
+      openBlueprint(name);
+    });
+  };
+
+  const refreshListAndScore = () => {
+    if (!author) return Promise.resolve();
+    return apiclient.getBlueprintsByAuthor(author)
+      .then(renderTable)
+      .catch((e) => console.error("Error listando blueprints:", e));
+  };
+
+  const openBlueprint = (name) => {
+    return apiclient.getBlueprint(author, name)
+      .then((bp) => {
+        current = { author: bp.author, name: bp.name, points: bp.points || [] };
+        isNew = false;
+        drawBlueprint(current);
+        setButtonsEnabled({ save: true, create: !!author, del: true });
+      })
+      .catch((e) => {
+        console.error("Error abriendo blueprint:", e);
+        alert("No se pudo abrir el blueprint.");
+      });
+  };
+
+  const saveOrUpdate = () => {
+    if (!current) return;
+    const payload = {
+      author: current.author,
+      name: current.name,
+      points: current.points || [],
+    };
+
+    const op = isNew
+      ? apiclient.postBlueprint(payload) 
+      : apiclient.putBlueprint(current.author, current.name, payload); 
+
+    return op
+      .then(() => refreshListAndScore())
+      .then(() => {
+        isNew = false;
+        setButtonsEnabled({ save: true, create: !!author, del: true });
+      })
+      .catch((e) => {
+        console.error("Error guardando:", e);
+        alert("No se pudo guardar/actualizar.");
+      });
+  };
+
+  const createNew = () => {
+    if (!author) return;
+    const name = prompt("Nombre del nuevo blueprint:");
+    if (!name) return;
+
+    current = { author, name, points: [] };
+    isNew = true; 
+    clearCanvas();
+    setButtonsEnabled({ save: true, create: !!author, del: false });
+  };
+
+  const removeCurrent = () => {
+    if (!current || isNew) return; 
+    const ok = confirm(`¿Eliminar "${current.name}" de ${current.author}?`);
+    if (!ok) return;
+
+    return apiclient
+      .deleteBlueprint(current.author, current.name)
+      .then(() => { current = null; clearCanvas(); })
+      .then(() => refreshListAndScore())
+      .then(() => setButtonsEnabled({ save: false, create: !!author, del: false }))
+      .catch((xhr) => {
+  console.error("Error eliminando:", xhr);
+  const code = xhr?.status;
+  const txt  = xhr?.responseText || "";
+  const req  = xhr?._requestUrl || "(sin URL)";
+  alert(`No se pudo eliminar.\nURL: ${req}\nError ${code}\n${txt}`);
+});
+  };
+
+
+  const searchByAuthor = () => {
+    const a = $("#author-input").val()?.trim();
+    if (!a) return;
+    author = a;
+    current = null;
+    isNew = false;
+    clearCanvas();
+    setButtonsEnabled({ save: false, create: !!author, del: false });
+
+    apiclient.getBlueprintsByAuthor(author)
+      .then(renderTable)
+      .catch((e) => {
+        console.error("Error buscando autor:", e);
+        alert("No se pudo obtener la lista del autor.");
+      });
+  };
+
+  const wireButtons = () => {
+    $("#btn-get").on("click", searchByAuthor);
+    $("#btn-save").on("click", saveOrUpdate);
+    $("#btn-new").on("click", createNew);
+    $("#btn-del").on("click", removeCurrent);
+    setButtonsEnabled({ save: false, create: false, del: false });
+  };
+
+  const init = () => {
+    cvs = getEl("#blueprint-canvas");
+    ctx = cvs.getContext("2d");
+    wireCanvas();
+    wireButtons();
+  };
+
+  return { init };
 })();
+
+$(document).ready(app.init);

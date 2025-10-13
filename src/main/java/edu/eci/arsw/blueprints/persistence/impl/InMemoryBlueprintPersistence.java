@@ -84,8 +84,8 @@ public class InMemoryBlueprintPersistence implements BlueprintsPersistence {
     }
 
     @Override
-    public boolean deleteBlueprint(String author, String bprintname) {
-        return blueprints.remove(keyOf(author, bprintname)) != null;
-    }
+    public void deleteBlueprint(String author, String name) {
+    blueprints.remove(new Tuple<>(author, name));
+}
 }
 
